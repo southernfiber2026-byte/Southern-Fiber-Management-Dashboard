@@ -1,3 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Southern Fiber Management Portal</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d2a24;--mu:#6b766f;--br:#dcdad2;--ac:#2f6b4f;--neg:#b3382c;--pos:#2f6b4f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151917;--card:#1e2421;--tx:#e8ece9;--mu:#98a39c;--br:#33403a;--ac:#6fbf96;--neg:#ef7d70;--pos:#6fbf96;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151917;--card:#1e2421;--tx:#e8ece9;--mu:#98a39c;--br:#33403a;--ac:#6fbf96;--neg:#ef7d70;--pos:#6fbf96;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--br);background:var(--card)}
+h1{font-size:18px;margin:0}h1 small{display:block;font-weight:400;color:var(--mu);font-size:12px}
+button{font:inherit;cursor:pointer;border:1px solid var(--br);background:var(--card);color:var(--tx);border-radius:8px;padding:6px 12px}
+button.p{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--br)}
+nav button{white-space:nowrap}nav button.on{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+main{padding:16px;max-width:1300px;margin:auto}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.k{background:var(--card);border:1px solid var(--br);border-radius:10px;padding:10px 12px}.k b{display:block;font-size:20px}.k span{color:var(--mu);font-size:12px}
+.w{overflow-x:auto;background:var(--card);border:1px solid var(--br);border-radius:10px}
+table{border-collapse:collapse;width:100%}th,td{padding:4px 6px;border-bottom:1px solid var(--br);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--mu);font-weight:600;position:sticky;top:0;background:var(--card)}
+td input{width:100%;min-width:70px;font:inherit;color:var(--tx);background:transparent;border:1px solid transparent;border-radius:6px;padding:3px 5px}
+td input:hover,td input:focus{border-color:var(--br);background:var(--bg)}td input.n{text-align:right}
+td.r,th.r{text-align:right}tfoot td{font-weight:700}.neg{color:var(--neg)}.pos{color:var(--pos)}
+.bar{display:flex;gap:8px;align-items:center;margin:10px 0;color:var(--mu);font-size:12px}
+#msg{padding:8px 16px;background:var(--card);color:var(--mu);font-size:12px;border-bottom:1px solid var(--br)}
+.x{color:var(--neg);border:0;background:none;padding:2px 6px}
+</style></head><body>
+<header><h1>Southern Fiber<small>Management portal &middot; data saved in your browser</small></h1>
+<div><button id="bi" type="button">Import data</button><input id="fi" type="file" accept=".json,.xlsx,application/json" hidden> <button id="bj" type="button">Backup (JSON)</button> <button id="bx" type="button" class="p">Download Excel</button> <button id="bc" type="button">Download this tab (CSV)</button></div></header>
+<div id="msg">Loading&hellip;</div>
+<nav id="nav"></nav><main id="app"></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
@@ -8,42 +41,4 @@ const T={
  pnl:{t:'Monthly inputs',n:'Monthly inputs',c:[['Month','text'],['Code','text'],['RM used (Nu.)','num',1],['Additives (Nu.)','num',1],['Utility & maint.','num',1],['Space rent','num',1]]},
  transport:{t:'Transport log',n:'Transport',c:[['Date','date'],['Month','text'],['Load (sacks)','num',1],['Load cost','num',1],['IMO count','num',1],['In IMO?','text']],x:[['Total',r=>N(r[3])+N(r[4])*10]],
   f:(r,i)=>{if(i==0)r[1]=mc(r[0]);if(i==2)r[3]=N(r[2])*50;if(i==4)r[5]=N(r[4])?'YES':'NO'}},
- rm:{t:'Raw material purchases',n:'Raw material',c:[['Date','date'],['Month','text'],['Quantity','num',1],['RM cost','num',1],['Rate','num'],['Remarks','text']],
-  f:(r,i)=>{if(i==0)r[1]=mc(r[0]);if(i==2||i==4)r[3]=N(r[2])*N(r[4])}},
- sales:{t:'Sales & orders',n:'Sales',c:[['Client','text'],['Date','date'],['Month','text'],['Order type','text'],['Qty (sheets)','num',1],['Price/sheet','num'],['Amount','num',1]],
-  f:(r,i)=>{if(i==1)r[2]=mc(r[1]);if(i==4||i==5)r[6]=N(r[4])*N(r[5])}},
- salary:{t:'Salary & HR',n:'Salary',c:[['Staff name','text'],['Account no.','text'],['Status','text'],...MCODES.map(m=>[m,'num',1])],x:[['Total',r=>sum(r.slice(3),N)]]},
- advances:{t:'Advances & overtime',n:'Advances',c:[['Staff','text'],['Advance','num',1],['Months','num'],['Per month','num',1],['Remarks','text']]},
- capex:{t:'Capital expenditure (CoE)',n:'CapEx',c:[['Particular','text'],['Qty','num'],['Rate (Nu.)','num'],['Section','text']],x:[['Total',r=>N(r[1])*N(r[2])]]},
- amadoma:{t:'Ama Doma INR use',n:'Ama Doma',c:[['Date','date'],['Month','text'],['Amount','num',1],['Purpose','text']],f:(r,i)=>{if(i==0)r[1]=mc(r[0])}},
- family:{t:'Family contribution',n:'Family',c:[['Date','date'],['Month','text'],['Amount','num',1],['Purpose','text']],f:(r,i)=>{if(i==0)r[1]=mc(r[0])}},
- additives:{t:'Additives stock',n:'Additives',c:[['Item','text'],['Stock value','num',1],['Daily burn','num'],['Days used','num']],
-  x:[['Days covered',r=>N(r[2])?N(r[1])/N(r[2]):0],['Days left',r=>(N(r[2])?N(r[1])/N(r[2]):0)-N(r[3])],['Flag',r=>((N(r[2])?N(r[1])/N(r[2]):0)-N(r[3]))<5?'RESTOCK':'OK']]}
-};
-const S={},timers={};let cur=(location.hash||'#dash').slice(1);
-const keys=Object.keys(T);
-function save(k){persist()}
-function setMsg(t){const el=document.getElementById('msg');if(el)el.textContent=t}
-function summary(){return (S.pnl||[]).map((p,i)=>{const c=p[1];
- const rmq=sum(S.rm,r=>r[1]==c?N(r[2]):0),tr=sum(S.transport,r=>r[1]==c?N(r[3])+N(r[4])*10:0),hr=sum(S.salary,r=>N(r[3+i])),sa=sum(S.sales,r=>r[2]==c?N(r[6]):0);
- const cop=N(p[2])+tr+N(p[3])+N(p[4])+hr+N(p[5]);return {m:p[0],c,rmq,ru:N(p[2]),tr,ad:N(p[3]),ut:N(p[4]),hr,rn:N(p[5]),cop,sa,net:sa-cop}})}
-const SC=[['Month','m'],['RM bought (kg)','rmq'],['RM used','ru'],['Transport','tr'],['Additives','ad'],['Utility','ut'],['HR','hr'],['Rent','rn'],['COP','cop'],['Sales','sa'],['Net profit','net']];
-function el(t,p,tx){const e=document.createElement(t);if(p)Object.assign(e,p);if(tx!=null)e.textContent=tx;return e}
-function dash(a){const s=summary(),tot=k=>s.reduce((x,r)=>x+r[k],0),kp=el('div',{className:'kp'});
- [['Total sales',tot('sa')],['Total COP',tot('cop')],['Net profit',tot('net')],['Transport',tot('tr')],['HR cost',tot('hr')],['RM bought (kg)',tot('rmq')]].forEach(([l,v])=>{const k=el('div',{className:'k'});const b=el('b',0,'Nu. '.slice(0,l.includes('kg')?0:4)+fmt(v));if(l=='Net profit')b.className=v<0?'neg':'pos';k.append(b,el('span',0,l));kp.append(k)});
- a.append(kp);const low=(S.additives||[]).filter(r=>(N(r[2])?N(r[1])/N(r[2]):0)-N(r[3])<5);
- if(low.length)a.append(el('div',{className:'bar neg'},'Restock alert: '+low.map(r=>r[0]).join(', ')));
- const w=el('div',{className:'w'}),t=el('table'),h=el('tr');SC.forEach(([l],i)=>h.append(el('th',{className:i?'r':''},l)));t.append(el('thead')).append(h);
- const tb=el('tbody');s.forEach(r=>{const tr=el('tr');SC.forEach(([,k],i)=>{const td=el('td',{className:i?'r':''},i?fmt(r[k]):r[k]);if(k=='net'&&r[k])td.classList.add(r[k]<0?'neg':'pos');tr.append(td)});tb.append(tr)});t.append(tb);
- const f=el('tfoot'),fr=el('tr');SC.forEach(([,k],i)=>fr.append(el('td',{className:i?'r':''},i?fmt(tot(k)):'TOTAL')));f.append(fr);t.append(f);w.append(t);a.append(w);
- a.append(el('div',{className:'bar'},'Monthly figures are calculated from the logs. Edit the Monthly inputs tab for RM used, additives, utility and rent.'))}
-function rows(k){const C=T[k],R=S[k]||(S[k]=[]),w=el('div',{className:'w'}),t=el('table'),h=el('tr');
- C.c.forEach(([l,ty])=>h.append(el('th',{className:ty=='num'?'r':''},l)));(C.x||[]).forEach(([l])=>h.append(el('th',{className:'r'},l)));h.append(el('th'));t.append(el('thead')).append(h);
- const tb=el('tbody');R.forEach((r,ri)=>{const tr=el('tr');
-  C.c.forEach(([,ty],i)=>{const inp=el('input',{type:ty=='num'?'number':ty=='date'?'date':'text',value:r[i]??'',className:ty=='num'?'n':''});if(ty=='num')inp.step='any';
-   inp.onchange=()=>{r[i]=ty=='num'?(inp.value===''?0:+inp.value):inp.value;C.f&&C.f(r,i);save(k);draw()};tr.append(el('td')).append(inp)});
-  (C.x||[]).forEach(([,f])=>{const v=f(r);tr.append(el('td',{className:'r'},typeof v=='number'?fmt(v):v))});
-  const d=el('button',{className:'x',title:'Delete row'},'\u00d7');d.onclick=()=>{if(confirm('Delete this row?')){R.splice(ri,1);save(k);draw()}};tr.append(el('td')).append(d);tb.append(tr)});t.append(tb);
- const fr=el('tr');C.c.forEach(([,,s],i)=>fr.append(el('td',{className:'r'},s?fmt(sum(R,r=>N(r[i]))):(i?'':'TOTAL'))));
- (C.x||[]).forEach(([,f],i)=>{const sm=typeof f(R[0]||[])=='number'&&i==0&&C.x.length==1;fr.append(el('td',{className:'r'},sm?fmt(sum(R,f)):''))});fr.append(el('td'));t.append(el('tfoot')).append(fr);w.append(t);
- const b=el('div',{className:'bar'}),ad=el('button',{className:'p'},'+
+ rm:{t:'Raw
