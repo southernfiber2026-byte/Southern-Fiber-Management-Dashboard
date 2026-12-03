@@ -1,36 +1,3 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Southern Fiber Management Portal</title>
-<style>
-:root{--bg:#f6f5f1;--card:#fff;--tx:#1d2a24;--mu:#6b766f;--br:#dcdad2;--ac:#2f6b4f;--neg:#b3382c;--pos:#2f6b4f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151917;--card:#1e2421;--tx:#e8ece9;--mu:#98a39c;--br:#33403a;--ac:#6fbf96;--neg:#ef7d70;--pos:#6fbf96;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#151917;--card:#1e2421;--tx:#e8ece9;--mu:#98a39c;--br:#33403a;--ac:#6fbf96;--neg:#ef7d70;--pos:#6fbf96;color-scheme:dark}
-*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--br);background:var(--card)}
-h1{font-size:18px;margin:0}h1 small{display:block;font-weight:400;color:var(--mu);font-size:12px}
-button{font:inherit;cursor:pointer;border:1px solid var(--br);background:var(--card);color:var(--tx);border-radius:8px;padding:6px 12px}
-button.p{background:var(--ac);color:var(--bg);border-color:var(--ac)}
-nav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--br)}
-nav button{white-space:nowrap}nav button.on{background:var(--ac);color:var(--bg);border-color:var(--ac)}
-main{padding:16px;max-width:1300px;margin:auto}
-.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
-.k{background:var(--card);border:1px solid var(--br);border-radius:10px;padding:10px 12px}.k b{display:block;font-size:20px}.k span{color:var(--mu);font-size:12px}
-.w{overflow-x:auto;background:var(--card);border:1px solid var(--br);border-radius:10px}
-table{border-collapse:collapse;width:100%}th,td{padding:4px 6px;border-bottom:1px solid var(--br);text-align:left;white-space:nowrap}
-th{font-size:12px;color:var(--mu);font-weight:600;position:sticky;top:0;background:var(--card)}
-td input{width:100%;min-width:70px;font:inherit;color:var(--tx);background:transparent;border:1px solid transparent;border-radius:6px;padding:3px 5px}
-td input:hover,td input:focus{border-color:var(--br);background:var(--bg)}td input.n{text-align:right}
-td.r,th.r{text-align:right}tfoot td{font-weight:700}.neg{color:var(--neg)}.pos{color:var(--pos)}
-.bar{display:flex;gap:8px;align-items:center;margin:10px 0;color:var(--mu);font-size:12px}
-#msg{padding:8px 16px;background:var(--card);color:var(--mu);font-size:12px;border-bottom:1px solid var(--br)}
-.x{color:var(--neg);border:0;background:none;padding:2px 6px}
-</style></head><body>
-<header><h1>Southern Fiber<small>Management portal &middot; data saved in your browser</small></h1>
-<div><button id="bi">Import data</button><input id="fi" type="file" accept=".json,.xlsx" hidden> <button id="bj">Backup (JSON)</button> <button id="bx" class="p">Download Excel</button> <button id="bc">Download this tab (CSV)</button></div></header>
-<div id="msg">Loading&hellip;</div>
-<nav id="nav"></nav><main id="app"></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
@@ -53,12 +20,10 @@ const T={
  additives:{t:'Additives stock',n:'Additives',c:[['Item','text'],['Stock value','num',1],['Daily burn','num'],['Days used','num']],
   x:[['Days covered',r=>N(r[2])?N(r[1])/N(r[2]):0],['Days left',r=>(N(r[2])?N(r[1])/N(r[2]):0)-N(r[3])],['Flag',r=>((N(r[2])?N(r[1])/N(r[2]):0)-N(r[3]))<5?'RESTOCK':'OK']]}
 };
-const S={},last={},timers={};let db=null,cur=(location.hash||'#dash').slice(1),downloads=null;
+const S={},timers={};let cur=(location.hash||'#dash').slice(1);
 const keys=Object.keys(T);
-function fromDb(k,rows){const n=T[k].c.length;return (rows||[]).map(o=>Array.from({length:n},(_,i)=>o['c'+i]??''))}
-function toDb(k){return S[k].map(r=>Object.fromEntries(r.map((v,i)=>['c'+i,v])))}
-function save(k){last[k]=JSON.stringify(S[k]);persist()}
-function setMsg(t){document.getElementById('msg').textContent=t}
+function save(k){persist()}
+function setMsg(t){const el=document.getElementById('msg');if(el)el.textContent=t}
 function summary(){return (S.pnl||[]).map((p,i)=>{const c=p[1];
  const rmq=sum(S.rm,r=>r[1]==c?N(r[2]):0),tr=sum(S.transport,r=>r[1]==c?N(r[3])+N(r[4])*10:0),hr=sum(S.salary,r=>N(r[3+i])),sa=sum(S.sales,r=>r[2]==c?N(r[6]):0);
  const cop=N(p[2])+tr+N(p[3])+N(p[4])+hr+N(p[5]);return {m:p[0],c,rmq,ru:N(p[2]),tr,ad:N(p[3]),ut:N(p[4]),hr,rn:N(p[5]),cop,sa,net:sa-cop}})}
@@ -79,27 +44,6 @@ function rows(k){const C=T[k],R=S[k]||(S[k]=[]),w=el('div',{className:'w'}),t=el
    inp.onchange=()=>{r[i]=ty=='num'?(inp.value===''?0:+inp.value):inp.value;C.f&&C.f(r,i);save(k);draw()};tr.append(el('td')).append(inp)});
   (C.x||[]).forEach(([,f])=>{const v=f(r);tr.append(el('td',{className:'r'},typeof v=='number'?fmt(v):v))});
   const d=el('button',{className:'x',title:'Delete row'},'\u00d7');d.onclick=()=>{if(confirm('Delete this row?')){R.splice(ri,1);save(k);draw()}};tr.append(el('td')).append(d);tb.append(tr)});t.append(tb);
- const fr=el('tr');let any=0;C.c.forEach(([,,s],i)=>{any|=s;fr.append(el('td',{className:'r'},s?fmt(sum(R,r=>N(r[i]))):(i?'':'TOTAL')))});
+ const fr=el('tr');C.c.forEach(([,,s],i)=>fr.append(el('td',{className:'r'},s?fmt(sum(R,r=>N(r[i]))):(i?'':'TOTAL'))));
  (C.x||[]).forEach(([,f],i)=>{const sm=typeof f(R[0]||[])=='number'&&i==0&&C.x.length==1;fr.append(el('td',{className:'r'},sm?fmt(sum(R,f)):''))});fr.append(el('td'));t.append(el('tfoot')).append(fr);w.append(t);
- const b=el('div',{className:'bar'}),ad=el('button',{className:'p'},'+ Add row');ad.onclick=()=>{const n=C.c.map(([,ty])=>ty=='num'?0:'');if(C.c[0][1]=='date')n[0]=new Date().toISOString().slice(0,10),C.f&&C.f(n,0);R.push(n);save(k);draw()};
- b.append(ad,el('span',0,R.length+' rows'+''));return [w,b]}
-function draw(){const a=document.getElementById('app');a.replaceChildren();const nv=document.getElementById('nav');nv.replaceChildren();
- [['dash','Dashboard'],...keys.map(k=>[k,T[k].n])].forEach(([k,l])=>{const b=el('button',{className:k==cur?'on':''},l);b.onclick=()=>{cur=k;location.hash=k;draw()};nv.append(b)});
- if(cur=='dash')dash(a);else if(T[cur]){a.append(el('h2',{style:'font-size:16px;margin:0 0 10px'},T[cur].t));rows(cur).forEach(x=>a.append(x))}}
-function sheets(){const wb=XLSX.utils.book_new(),s=summary();
- XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([SC.map(x=>x[0]),...s.map(r=>SC.map(([,k])=>r[k]))]),'Monthly summary');
- keys.forEach(k=>{const C=T[k];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([[...C.c.map(c=>c[0]),...(C.x||[]).map(x=>x[0])],...(S[k]||[]).map(r=>[...r,...(C.x||[]).map(([,f])=>f(r))])]),C.n.slice(0,31))});return wb}
-function save2(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:type||'application/octet-stream'}));a.download=name;document.body.append(a);a.click();a.remove()}
-document.getElementById('bx').onclick=()=>save2('Southern_Fiber_Data.xlsx',XLSX.write(sheets(),{type:'array',bookType:'xlsx'}));
-document.getElementById('bc').onclick=()=>{const k=cur=='dash'?null:cur;const ws=k?XLSX.utils.aoa_to_sheet([[...T[k].c.map(c=>c[0])],...(S[k]||[])]):XLSX.utils.aoa_to_sheet([SC.map(x=>x[0]),...summary().map(r=>SC.map(([,c])=>r[c]))]);save2((k||'summary')+'.csv',XLSX.utils.sheet_to_csv(ws))};
-keys.forEach(k=>S[k]=[]);draw();
-function persist(){try{localStorage.setItem('sf_data',JSON.stringify(S));setMsg('Saved in this browser. Use Backup (JSON) regularly.')}catch(e){setMsg('Could not save in this browser (storage blocked or full).')}}
-function load(o){keys.forEach(k=>{if(Array.isArray(o[k]))S[k]=o[k].map(r=>Array.from({length:T[k].c.length},(_,i)=>r[i]??''))});persist();draw()}
-document.getElementById('bi').onclick=()=>document.getElementById('fi').click();
-document.getElementById('bj').onclick=()=>save2('southern-fiber-data.json',JSON.stringify(S),'application/json');
-document.getElementById('fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
- rd.onload=()=>{try{if(/\.json$/i.test(f.name))load(JSON.parse(rd.result));else{const wb=XLSX.read(rd.result,{type:'array'}),o={};keys.forEach(k=>{const ws=wb.Sheets[T[k].n.slice(0,31)];if(ws)o[k]=XLSX.utils.sheet_to_json(ws,{header:1,defval:''}).slice(1).filter(r=>r.some(x=>x!==''))});load(o)}}catch(x){setMsg('Import failed: '+x.message)}e.target.value=''};
- /\.json$/i.test(f.name)?rd.readAsText(f):rd.readAsArrayBuffer(f)};
-try{const o=JSON.parse(localStorage.getItem('sf_data')||'null');if(o){keys.forEach(k=>{if(o[k])S[k]=o[k]});setMsg('Loaded from this browser.')}else setMsg('No data yet. Click Import data and choose southern-fiber-data.json.');draw()}catch(e){}
-window.addEventListener('hashchange',()=>{cur=(location.hash||'#dash').slice(1);draw()});
-</script></body></html>
+ const b=el('div',{className:'bar'}),ad=el('button',{className:'p'},'+
