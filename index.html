@@ -50,6 +50,7 @@ td input,td select{width:100%;min-width:85px;padding:5px 7px;border:1px solid va
     <button id="bj" type="button">Backup (JSON)</button>
     <button id="bx" class="pri" type="button">Download Excel</button>
     <button id="bc" type="button">Download this tab (CSV)</button>
+    <button id="br" type="button">Reset data</button>
   </div>
 </header>
 <div id="msg">Ready &middot; Data stored locally in your browser</div>
@@ -58,13 +59,13 @@ td input,td select{width:100%;min-width:85px;padding:5px 7px;border:1px solid va
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
-const SK='sf_portal_v2';
+const SK='sf_portal_v3';
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const MCODES=['SEP26','OCT26','NOV26','DEC26','JAN27','FEB27','MAR27','APR27','MAY27','JUN27','JUL27','AUG27'];
 const mc=d=>{const m=/^(\d{4})-(\d{2})/.exec(String(d||''));return m?MON[+m[2]-1]+m[1].slice(2):''};
 const N=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.-]/g,''));return isNaN(n)?0:n};
 const fmt=v=>Math.round(N(v)).toLocaleString('en-IN');
-const sum=(a,f)=>(a||[]).reduce((s,r)=>s+f(r),0);
+const sum=(a,f)=>Array.isArray(a)?a.reduce((s,r)=>s+f(r),0):0;
 
 const T={
   pnl:{
@@ -90,4 +91,5 @@ const T={
   sales:{
     t:'Sales & Orders',n:'Sales & Orders',
     aliases:['Sales & Orders','Sales','Sales & orders'],
-    c:[['Date','date'],['Month','text'],['
+    c:[['Date','date'],['Month','text'],['Customer','text'],['Product','text'],['Qty','num'],['Unit price (Nu.)','num'],['Paid?','text']],
+    x:[['Revenue (Nu.)',r=>N(r[4])*N(r[5])
