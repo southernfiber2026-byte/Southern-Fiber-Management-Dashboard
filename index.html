@@ -58,241 +58,36 @@ td input,td select{width:100%;min-width:85px;padding:5px 7px;border:1px solid va
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
-const SK='sf_portal_v1';
+const SK='sf_portal_v2';
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const MCODES=['SEP26','OCT26','NOV26','DEC26','JAN27','FEB27','MAR27','APR27','MAY27','JUN27','JUL27','AUG27'];
 const mc=d=>{const m=/^(\d{4})-(\d{2})/.exec(String(d||''));return m?MON[+m[2]-1]+m[1].slice(2):''};
-const N=v=>+v||0;
+const N=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.-]/g,''));return isNaN(n)?0:n};
 const fmt=v=>Math.round(N(v)).toLocaleString('en-IN');
 const sum=(a,f)=>(a||[]).reduce((s,r)=>s+f(r),0);
 
 const T={
   pnl:{
-    t:'Monthly inputs',n:'Monthly inputs',
+    t:'Monthly P&L & Unit COP',n:'Monthly P&L & Unit COP',
+    aliases:['Monthly P&L & Unit COP','Monthly inputs','P&L'],
     c:[['Month','text'],['Code','text'],['RM used (Nu.)','num'],['Additives (Nu.)','num'],['Utility & maint.','num'],['Space rent','num']],
     x:[]
   },
   transport:{
-    t:'Transport log',n:'Transport',
+    t:'Transport Charges',n:'Transport Charges',
+    aliases:['Transport Charges','Transport','Transport log'],
     c:[['Date','date'],['Month','text'],['Load (sacks)','num'],['Load cost','num'],['IMO count','num'],['In IMO?','text']],
     x:[['Total',r=>N(r[3])+N(r[4])*10]],
     f:(r,i)=>{if(i===0)r[1]=mc(r[0]);if(i===2)r[3]=N(r[2])*50;if(i===4)r[5]=N(r[4])?'YES':'NO'}
   },
   rm:{
-    t:'Raw material log',n:'Raw material',
+    t:'RM & IMO',n:'RM & IMO',
+    aliases:['RM & IMO','Raw material','Raw material log'],
     c:[['Date','date'],['Month','text'],['Supplier','text'],['Qty (kg)','num'],['Rate (Nu./kg)','num']],
     x:[['Amount (Nu.)',r=>N(r[3])*N(r[4])]],
     f:(r,i)=>{if(i===0)r[1]=mc(r[0])}
   },
-  prod:{
-    t:'Production log',n:'Production',
-    c:[['Date','date'],['Month','text'],['Grade','text'],['Sheets made','num'],['Good sheets','num']],
-    x:[['Wastage',r=>Math.max(0,N(r[3])-N(r[4]))]],
-    f:(r,i)=>{if(i===0)r[1]=mc(r[0])}
-  },
   sales:{
-    t:'Sales & orders',n:'Sales',
-    c:[['Date','date'],['Month','text'],['Customer','text'],['Product','text'],['Qty','num'],['Unit price (Nu.)','num'],['Paid?','text']],
-    x:[['Revenue (Nu.)',r=>N(r[4])*N(r[5])]],
-    f:(r,i)=>{if(i===0)r[1]=mc(r[0])}
-  },
-  exp:{
-    t:'General expenses',n:'Expenses',
-    c:[['Date','date'],['Month','text'],['Category','text'],['Description','text'],['Amount (Nu.)','num']],
-    x:[],
-    f:(r,i)=>{if(i===0)r[1]=mc(r[0])}
-  },
-  hr:{
-    t:'Wages & payroll',n:'Payroll',
-    c:[['Date','date'],['Month','text'],['Worker','text'],['Days','num'],['Daily rate (Nu.)','num']],
-    x:[['Total wage (Nu.)',r=>N(r[3])*N(r[4])]],
-    f:(r,i)=>{if(i===0)r[1]=mc(r[0])}
-  }
-};
-
-function defData(){
-  return{
-    pnl:MCODES.map(c=>[c.slice(0,3)+' 20'+c.slice(3),c,0,0,0,0]),
-    transport:[],rm:[],prod:[],sales:[],exp:[],hr:[]
-  };
-}
-
-let D=defData();
-try{const s=localStorage.getItem(SK);if(s){const p=JSON.parse(s);if(p&&typeof p==='object')D={...defData(),...p}}}catch(e){}
-let TAB='dash';
-
-function save(){
-  try{localStorage.setItem(SK,JSON.stringify(D))}catch(e){}
-}
-
-function notice(txt,err){
-  const el=document.getElementById('msg');
-  el.textContent=txt;
-  el.className=err?'err':'';
-}
-
-function draw(){
-  const nav=document.getElementById('nav');
-  const tabs=[['dash','Dashboard'],...Object.entries(T).map(([k,v])=>[k,v.t])];
-  nav.innerHTML=tabs.map(([k,lbl])=>`<button type="button" class="${TAB===k?'act':''}" onclick="setTab('${k}')">${lbl}</button>`).join('');
-  const app=document.getElementById('app');
-  if(TAB==='dash'){
-    const rev=sum(D.sales,r=>N(r[4])*N(r[5]));
-    const rmCost=sum(D.rm,r=>N(r[3])*N(r[4]));
-    const trCost=sum(D.transport,r=>N(r[3])+N(r[4])*10);
-    const wageCost=sum(D.hr,r=>N(r[3])*N(r[4]));
-    const genExp=sum(D.exp,r=>N(r[4]));
-    const pnlCost=sum(D.pnl,r=>N(r[2])+N(r[3])+N(r[4])+N(r[5]));
-    const totCost=rmCost+trCost+wageCost+genExp+pnlCost;
-    const net=rev-totCost;
-    const goodSheets=sum(D.prod,r=>N(r[4]));
-    app.innerHTML=`
-      <div class="grid">
-        <div class="kpi"><div class="lb">Total Revenue</div><div class="vl pos">Nu. ${fmt(rev)}</div></div>
-        <div class="kpi"><div class="lb">Total Costs</div><div class="vl">Nu. ${fmt(totCost)}</div></div>
-        <div class="kpi"><div class="lb">Net Profit / Loss</div><div class="vl ${net>=0?'pos':'neg'}">Nu. ${fmt(net)}</div></div>
-        <div class="kpi"><div class="lb">Good Sheets Produced</div><div class="vl">${fmt(goodSheets)}</div></div>
-      </div>
-      <div class="card">
-        <div class="card-hd"><h2>Monthly Summary (SEP26 – AUG27)</h2></div>
-        <table>
-          <thead><tr><th>Code</th><th class="num">Sales (Nu.)</th><th class="num">Raw Mat.</th><th class="num">Transport</th><th class="num">Payroll</th><th class="num">Expenses</th><th class="num">Monthly Inputs</th><th class="num">Net (Nu.)</th></tr></thead>
-          <tbody>
-            ${MCODES.map(code=>{
-              const s=sum(D.sales.filter(r=>r[1]===code),r=>N(r[4])*N(r[5]));
-              const rm=sum(D.rm.filter(r=>r[1]===code),r=>N(r[3])*N(r[4]));
-              const tr=sum(D.transport.filter(r=>r[1]===code),r=>N(r[3])+N(r[4])*10);
-              const hr=sum(D.hr.filter(r=>r[1]===code),r=>N(r[3])*N(r[4]));
-              const ex=sum(D.exp.filter(r=>r[1]===code),r=>N(r[4]));
-              const pn=sum(D.pnl.filter(r=>r[1]===code),r=>N(r[2])+N(r[3])+N(r[4])+N(r[5]));
-              const n=s-(rm+tr+hr+ex+pn);
-              return `<tr><td><b>${code}</b></td><td class="num">${fmt(s)}</td><td class="num">${fmt(rm)}</td><td class="num">${fmt(tr)}</td><td class="num">${fmt(hr)}</td><td class="num">${fmt(ex)}</td><td class="num">${fmt(pn)}</td><td class="num ${n>=0?'pos':'neg'}">${fmt(n)}</td></tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>`;
-    return;
-  }
-
-  const cfg=T[TAB];
-  const rows=D[TAB]||[];
-  app.innerHTML=`
-    <div class="card">
-      <div class="card-hd">
-        <h2>${cfg.t} (${rows.length} rows)</h2>
-        ${TAB!=='pnl'?`<button type="button" class="pri sm" onclick="addRow('${TAB}')">+ Add row</button>`:''}
-      </div>
-      <table>
-        <thead>
-          <tr>
-            ${cfg.c.map(col=>`<th class="${col[1]==='num'?'num':''}">${col[0]}</th>`).join('')}
-            ${cfg.x.map(ex=>`<th class="num">${ex[0]}</th>`).join('')}
-            ${TAB!=='pnl'?'<th></th>':''}
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map((r,ri)=>`<tr>
-            ${cfg.c.map((col,ci)=>{
-              const val=r[ci]??'';
-              const tp=col[1]==='num'?'number':(col[1]==='date'?'date':'text');
-              return `<td><input type="${tp}" value="${String(val).replace(/"/g,'&quot;')}" onchange="upd('${TAB}',${ri},${ci},this.value)"></td>`;
-            }).join('')}
-            ${cfg.x.map(ex=>`<td class="num"><b>${fmt(ex[1](r))}</b></td>`).join('')}
-            ${TAB!=='pnl'?`<td><button type="button" class="sm" onclick="delRow('${TAB}',${ri})">Delete</button></td>`:''}
-          </tr>`).join('')}
-        </tbody>
-      </table>
-    </div>`;
-}
-
-window.setTab=k=>{TAB=k;draw()};
-window.addRow=k=>{
-  const cfg=T[k];
-  const row=cfg.c.map(col=>col[1]==='num'?0:'');
-  D[k].push(row);
-  save();draw();
-};
-window.delRow=(k,ri)=>{D[k].splice(ri,1);save();draw()};
-window.upd=(k,ri,ci,v)=>{
-  const cfg=T[k];
-  D[k][ri][ci]=cfg.c[ci][1]==='num'?N(v):v;
-  if(cfg.f)cfg.f(D[k][ri],ci);
-  save();draw();
-};
-
-document.getElementById('bi').onclick=()=>document.getElementById('fi').click();
-document.getElementById('fi').onchange=async e=>{
-  const file=e.target.files[0];
-  if(!file)return;
-  try{
-    if(file.name.toLowerCase().endsWith('.json')){
-      const txt=await file.text();
-      const parsed=JSON.parse(txt);
-      D={...defData(),...parsed};
-      save();draw();
-      notice('Imported JSON backup: '+file.name);
-    }else if(typeof XLSX!=='undefined'){
-      const buf=await file.arrayBuffer();
-      const wb=XLSX.read(buf,{type:'array'});
-      Object.entries(T).forEach(([k,cfg])=>{
-        const ws=wb.Sheets[cfg.n]||wb.Sheets[cfg.t];
-        if(ws){
-          const arr=XLSX.utils.sheet_to_json(ws,{header:1});
-          if(arr.length>1){
-            D[k]=arr.slice(1).filter(r=>r.some(v=>v!==undefined&&v!==null&&v!=='')).map(r=>
-              cfg.c.map((col,ci)=>col[1]==='num'?N(r[ci]):(r[ci]??''))
-            );
-          }
-        }
-      });
-      save();draw();
-      notice('Imported Excel/CSV file: '+file.name);
-    }else{
-      notice('Excel library still loading — try again in a second.',true);
-    }
-  }catch(err){
-    notice('Import failed: '+err.message,true);
-  }
-  e.target.value='';
-};
-
-document.getElementById('bj').onclick=()=>{
-  const blob=new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download='southern-fiber-backup.json';
-  a.click();
-  notice('Downloaded JSON backup');
-};
-
-document.getElementById('bx').onclick=()=>{
-  if(typeof XLSX==='undefined'){notice('Excel library not loaded yet.',true);return}
-  const wb=XLSX.utils.book_new();
-  Object.entries(T).forEach(([k,cfg])=>{
-    const hdr=[...cfg.c.map(c=>c[0]),...cfg.x.map(x=>x[0])];
-    const body=(D[k]||[]).map(r=>[...cfg.c.map((_,ci)=>r[ci]??''),...cfg.x.map(x=>x[1](r))]);
-    const ws=XLSX.utils.aoa_to_sheet([hdr,...body]);
-    XLSX.utils.book_append_sheet(wb,ws,cfg.n);
-  });
-  XLSX.writeFile(wb,'Southern-Fiber-Management.xlsx');
-  notice('Downloaded Excel workbook');
-};
-
-document.getElementById('bc').onclick=()=>{
-  const k=TAB==='dash'?'sales':TAB;
-  const cfg=T[k];
-  const hdr=[...cfg.c.map(c=>c[0]),...cfg.x.map(x=>x[0])];
-  const body=(D[k]||[]).map(r=>[...cfg.c.map((_,ci)=>r[ci]??''),...cfg.x.map(x=>x[1](r))]);
-  const csv=[hdr,...body].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
-  const blob=new Blob([csv],{type:'text/csv'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download=`southern-fiber-${k}.csv`;
-  a.click();
-  notice('Downloaded CSV for '+cfg.t);
-};
-
-draw();
-</script>
-</body>
-</html>
+    t:'Sales & Orders',n:'Sales & Orders',
+    aliases:['Sales & Orders','Sales','Sales & orders'],
+    c:[['Date','date'],['Month','text'],['
