@@ -338,4 +338,299 @@ const T={
         const c0=String(r[0]||'').trim();
         const c1=String(r[1]||'').trim();
         if(!c1 || c0.toLowerCase().startsWith('total') || c1.toLowerCase().startsWith('total'))continue;
-        if(c1.toLowerCase()==='particular' ||
+        if(c1.toLowerCase()==='particular' || c1.toLowerCase()==='date')continue;
+
+        if(section.startsWith('Part A')){
+          const qty=N(r[2]);
+          const rate=N(r[3]);
+          const tot=r[4]!==undefined&&String(r[4]).trim()!==''&&String(r[4]).trim()!=='-'?N(r[4]):qty*rate;
+          if(c1 && (qty>0||rate>0||tot>0)){
+            out.push([section,'','SEP26',c1,qty,rate,tot]);
+          }
+          if(String(r[6]||'').trim() && !String(r[6]).trim().toLowerCase().startsWith('total')){
+            const q2=N(r[7]), rt2=N(r[8]), t2=r[9]!==undefined&&String(r[9]).trim()!==''&&String(r[9]).trim()!=='-'?N(r[9]):q2*rt2;
+            if(q2>0||rt2>0||t2>0){
+              out.push(['Part A: Extension','','SEP26',String(r[6]).trim(),q2,rt2,t2]);
+            }
+          }
+        }else{
+          const dt=normDate(c1);
+          const mcCode=toMCode(r[2])||toMCode(dt);
+          const amt=N(r[3]);
+          const rem=String(r[4]||'').trim();
+          if(amt>0 || rem){
+            out.push([section,dt,mcCode,rem||section,1,amt,amt]);
+          }
+        }
+      }
+      return out;
+    }
+  },
+  additives:{
+    t:'Additives Stock',n:'Additives Stock',
+    aliases:['Additives Stock','Additives'],
+    c:[['Additive Item','text'],['Stock Value (Nu.)','num'],['Daily Burn Rate','num'],['Days Covered','num'],['Days Used','num'],['Days Left','num'],['Daily COP Rate','num'],['Restock Flag','text']],
+    x:[],
+    parse:(arr)=>{
+      if(!Array.isArray(arr)||!arr.length)return null;
+      let hdrIdx=-1;
+      for(let i=0;i<arr.length;i++){
+        const r=arr[i];
+        if(Array.isArray(r)&&r.some(c=>String(c||'').trim().toLowerCase().includes('additive item'))){hdrIdx=i;break;}
+      }
+      if(hdrIdx===-1)return null;
+      const out=[];
+      for(let i=hdrIdx+1;i<arr.length;i++){
+        const r=arr[i];
+        if(!Array.isArray(r))continue;
+        const item=String(r[0]||'').trim();
+        if(!item || item.toLowerCase().startsWith('total') || item.toLowerCase().startsWith('combined'))continue;
+        out.push([item,N(r[1]),N(r[2]),N(r[3]),N(r[4]),N(r[5]),N(r[6]),String(r[7]||'').trim()]);
+      }
+      return out;
+    }
+  }
+};
+
+function defData(){
+  return{
+    pnl:MCODES.map(c=>[c.slice(0,3)+' 20'+c.slice(3),c,0,0,0,0]),
+    transport:[],rm:[],sales:[],hr:[],capex:[],additives:[]
+  };
+}
+
+function sanitizeData(raw){
+  const base=defData();
+  if(!raw||typeof raw!=='object')return base;
+  Object.keys(base).forEach(k=>{
+    if(Array.isArray(raw[k])){
+      base[k]=raw[k].filter(r=>Array.isArray(r));
+    }
+  });
+  return base;
+}
+
+let D=defData();
+try{
+  const s=localStorage.getItem(SK);
+  if(s)D=sanitizeData(JSON.parse(s));
+}catch(e){D=defData()}
+let TAB='dash';
+
+function save(){
+  try{localStorage.setItem(SK,JSON.stringify(D))}catch(e){}
+}
+
+function notice(txt,err){
+  const el=document.getElementById('msg');
+  if(!el)return;
+  el.textContent=txt;
+  el.className=err?'err':'';
+}
+
+function findSheet(wb,cfg){
+  const names=wb.SheetNames||[];
+  for(const al of (cfg.aliases||[])){
+    const exact=names.find(n=>n.trim().toLowerCase()===al.trim().toLowerCase());
+    if(exact)return wb.Sheets[exact];
+  }
+  return null;
+}
+
+function parseSheetRows(arr,cfg){
+  if(!Array.isArray(arr)||!arr.length)return[];
+  if(typeof cfg.parse==='function'){
+    const custom=cfg.parse(arr,cfg);
+    if(custom!==null)return custom;
+  }
+  return [];
+}
+
+async function handleImportFile(file){
+  if(!file)return;
+  try{
+    if(file.name.toLowerCase().endsWith('.json')){
+      const txt=await file.text();
+      D=sanitizeData(JSON.parse(txt));
+      save();draw();
+      notice('Imported JSON backup: '+file.name);
+    }else if(typeof XLSX!=='undefined'){
+      const buf=await file.arrayBuffer();
+      const wb=XLSX.read(buf,{type:'array'});
+      const matched=[];
+      Object.entries(T).forEach(([k,cfg])=>{
+        const ws=findSheet(wb,cfg);
+        if(ws){
+          const arr=XLSX.utils.sheet_to_json(ws,{header:1,raw:false});
+          const rows=parseSheetRows(arr,cfg);
+          D[k]=rows;
+          matched.push(`${cfg.t} (${rows.length})`);
+        }
+      });
+      save();draw();
+      notice(matched.length
+        ? `Imported from ${file.name}: ${matched.join(', ')}`
+        : `No matching sheet names found in ${file.name}. Found sheets: ${(wb.SheetNames||[]).join(', ')}`,
+        !matched.length
+      );
+    }else{
+      notice('Excel library still loading — try again in a second.',true);
+    }
+  }catch(err){
+    notice('Import failed: '+err.message,true);
+  }
+}
+
+function draw(){
+  try{
+    const nav=document.getElementById('nav');
+    const app=document.getElementById('app');
+    const tabs=[['dash','Dashboard'],...Object.entries(T).map(([k,v])=>[k,v.t])];
+    nav.innerHTML=tabs.map(([k,lbl])=>`<button type="button" class="${TAB===k?'act':''}" onclick="setTab('${k}')">${lbl}</button>`).join('');
+
+    if(TAB==='dash'){
+      const rev=sum(D.sales,r=>N(r[6]));
+      const rmCost=sum(D.rm,r=>N(r[2]));
+      const trCost=sum(D.transport,r=>N(r[3])+N(r[4])*10);
+      const wageCost=sum(D.hr,r=>N(r[4]));
+      const capCost=sum(D.capex,r=>N(r[6]));
+      const addVal=sum(D.additives,r=>N(r[1]));
+      const pnlCost=sum(D.pnl,r=>N(r[2])+N(r[3])+N(r[4])+N(r[5]));
+      const totOut=rmCost+trCost+wageCost+capCost+pnlCost;
+      const net=rev-totOut;
+      const salesQty=sum(D.sales,r=>N(r[4]));
+      app.innerHTML=`
+        <div class="grid">
+          <div class="kpi"><div class="lb">Total Sales</div><div class="vl pos">Nu. ${fmt(rev)}</div></div>
+          <div class="kpi"><div class="lb">Total Outflows (P&amp;L, RM, Tr, HR, CapEx)</div><div class="vl">Nu. ${fmt(totOut)}</div></div>
+          <div class="kpi"><div class="lb">Net Cash / Operating Balance</div><div class="vl ${net>=0?'pos':'neg'}">Nu. ${fmt(net)}</div></div>
+          <div class="kpi"><div class="lb">Sheets Sold / Additives Stock</div><div class="vl">${fmt(salesQty)} / Nu. ${fmt(addVal)}</div></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><h2>Monthly Summary (SEP26 – AUG27)</h2></div>
+          <table>
+            <thead><tr><th>Code</th><th class="num">Sales (Nu.)</th><th class="num">RM Purch. Cost</th><th class="num">Transport</th><th class="num">Salary &amp; HR</th><th class="num">CapEx / Adv.</th><th class="num">Monthly P&amp;L</th><th class="num">Net (Nu.)</th></tr></thead>
+            <tbody>
+              ${MCODES.map(code=>{
+                const s=sum(D.sales.filter(r=>r[2]===code),r=>N(r[6]));
+                const rm=sum(D.rm.filter(r=>r[0]===code),r=>N(r[2]));
+                const tr=sum(D.transport.filter(r=>r[1]===code),r=>N(r[3])+N(r[4])*10);
+                const hr=sum(D.hr.filter(r=>r[0]===code),r=>N(r[4]));
+                const cp=sum(D.capex.filter(r=>r[2]===code),r=>N(r[6]));
+                const pn=sum(D.pnl.filter(r=>r[1]===code),r=>N(r[2])+N(r[3])+N(r[4])+N(r[5]));
+                const n=s-(rm+tr+hr+cp+pn);
+                return `<tr><td><b>${code}</b></td><td class="num">${fmt(s)}</td><td class="num">${fmt(rm)}</td><td class="num">${fmt(tr)}</td><td class="num">${fmt(hr)}</td><td class="num">${fmt(cp)}</td><td class="num">${fmt(pn)}</td><td class="num ${n>=0?'pos':'neg'}">${fmt(n)}</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      return;
+    }
+
+    const cfg=T[TAB];
+    const rows=D[TAB]||[];
+    app.innerHTML=`
+      <div class="card">
+        <div class="card-hd">
+          <h2>${cfg.t} (${rows.length} rows)</h2>
+          ${TAB!=='pnl'?`<button type="button" class="pri sm" onclick="addRow('${TAB}')">+ Add row</button>`:''}
+        </div>
+        <table>
+          <thead>
+            <tr>
+              ${cfg.c.map(col=>`<th class="${col[1]==='num'?'num':''}">${col[0]}</th>`).join('')}
+              ${(cfg.x||[]).map(ex=>`<th class="num">${ex[0]}</th>`).join('')}
+              ${TAB!=='pnl'?'<th></th>':''}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r,ri)=>`<tr>
+              ${cfg.c.map((col,ci)=>{
+                const val=r[ci]??'';
+                const tp=col[1]==='num'?'number':(col[1]==='date'?'date':'text');
+                return `<td><input type="${tp}" value="${String(val).replace(/"/g,'&quot;')}" onchange="upd('${TAB}',${ri},${ci},this.value)"></td>`;
+              }).join('')}
+              ${(cfg.x||[]).map(ex=>`<td class="num"><b>${fmt(ex[1](r))}</b></td>`).join('')}
+              ${TAB!=='pnl'?`<td><button type="button" class="sm" onclick="delRow('${TAB}',${ri})">Delete</button></td>`:''}
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }catch(err){
+    notice('Render error: '+err.message,true);
+  }
+}
+
+window.setTab=k=>{TAB=k;draw()};
+window.addRow=k=>{
+  const cfg=T[k];
+  D[k].push(cfg.c.map(col=>col[1]==='num'?0:''));
+  save();draw();
+};
+window.delRow=(k,ri)=>{D[k].splice(ri,1);save();draw()};
+window.upd=(k,ri,ci,v)=>{
+  const cfg=T[k];
+  D[k][ri][ci]=cfg.c[ci][1]==='num'?N(v):v;
+  if(cfg.f)cfg.f(D[k][ri],ci);
+  save();draw();
+};
+
+const fiEl=document.getElementById('fi');
+fiEl.onchange=async e=>{
+  await handleImportFile(e.target.files[0]);
+  e.target.value='';
+};
+
+window.addEventListener('dragover',e=>{e.preventDefault()});
+window.addEventListener('drop',async e=>{
+  e.preventDefault();
+  const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+  if(f)await handleImportFile(f);
+});
+
+document.getElementById('bj').onclick=()=>{
+  const blob=new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='southern-fiber-backup.json';
+  a.click();
+  notice('Downloaded JSON backup');
+};
+
+document.getElementById('bx').onclick=()=>{
+  if(typeof XLSX==='undefined'){notice('Excel library not loaded yet.',true);return}
+  const wb=XLSX.utils.book_new();
+  Object.entries(T).forEach(([k,cfg])=>{
+    const hdr=[...cfg.c.map(c=>c[0]),...(cfg.x||[]).map(x=>x[0])];
+    const body=(D[k]||[]).map(r=>[...cfg.c.map((_,ci)=>r[ci]??''),...(cfg.x||[]).map(x=>x[1](r))]);
+    const ws=XLSX.utils.aoa_to_sheet([hdr,...body]);
+    XLSX.utils.book_append_sheet(wb,ws,cfg.n);
+  });
+  XLSX.writeFile(wb,'Southern-Fiber-Management.xlsx');
+  notice('Downloaded Excel workbook');
+};
+
+document.getElementById('bc').onclick=()=>{
+  const k=TAB==='dash'?'sales':TAB;
+  const cfg=T[k];
+  const hdr=[...cfg.c.map(c=>c[0]),...(cfg.x||[]).map(x=>x[0])];
+  const body=(D[k]||[]).map(r=>[...cfg.c.map((_,ci)=>r[ci]??''),...(cfg.x||[]).map(x=>x[1](r))]);
+  const csv=[hdr,...body].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`southern-fiber-${k}.csv`;
+  a.click();
+  notice('Downloaded CSV for '+cfg.t);
+};
+
+document.getElementById('br').onclick=()=>{
+  D=defData();
+  save();draw();
+  notice('Reset portal data to defaults');
+};
+
+draw();
+</script>
+</body>
+</html>
