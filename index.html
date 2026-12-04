@@ -59,10 +59,31 @@ td input,td select{width:100%;min-width:85px;padding:5px 7px;border:1px solid va
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
-const SK='sf_portal_v4';
+const SK='sf_portal_v5';
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const FULL_MON={JANUARY:'JAN',FEBRUARY:'FEB',MARCH:'MAR',APRIL:'APR',MAY:'MAY',JUNE:'JUN',JULY:'JUL',AUGUST:'AUG',SEPTEMBER:'SEP',OCTOBER:'OCT',NOVEMBER:'NOV',DECEMBER:'DEC'};
 const MCODES=['SEP26','OCT26','NOV26','DEC26','JAN27','FEB27','MAR27','APR27','MAY27','JUN27','JUL27','AUG27'];
-const mc=d=>{const m=/^(\d{4})-(\d{2})/.exec(String(d||''));return m?MON[+m[2]-1]+m[1].slice(2):''};
+
+function toMCode(val){
+  const s=String(val||'').trim().toUpperCase();
+  if(!s)return '';
+  const compact=s.replace(/[^A-Z0-9]/g,'');
+  if(MCODES.includes(compact))return compact;
+  const iso=/^(\d{4})-(\d{2})/.exec(s);
+  if(iso){
+    const m=+iso[2]-1;
+    if(m>=0&&m<12)return MON[m]+iso[1].slice(2);
+  }
+  for(const [fname,short] of Object.entries(FULL_MON)){
+    if(s.startsWith(fname)||s.startsWith(short)){
+      const yrMatch=/(20)?(26|27)\b/.exec(s);
+      const yr=yrMatch?yrMatch[2]:(short==='SEP'||short==='OCT'||short==='NOV'||short==='DEC'?'26':'27');
+      return short+yr;
+    }
+  }
+  return '';
+}
+
 const N=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.-]/g,''));return isNaN(n)?0:n};
 const fmt=v=>Math.round(N(v)).toLocaleString('en-IN');
 const sum=(a,f)=>Array.isArray(a)?a.reduce((s,r)=>s+f(r),0):0;
@@ -72,49 +93,61 @@ const T={
     t:'Monthly P&L & Unit COP',n:'Monthly P&L & Unit COP',
     aliases:['Monthly P&L & Unit COP','Monthly inputs','P&L'],
     c:[['Month','text'],['Code','text'],['RM used (Nu.)','num'],['Additives (Nu.)','num'],['Utility & maint.','num'],['Space rent','num']],
-    x:[]
+    x:[],
+    parse:(arr,cfg)=>{
+      const out=[];
+      for(const r of arr){
+        if(!Array.isArray(r))continue;
+        const rawM=String(r[0]||'').trim();
+        const code=toMCode(rawM)||toMCode(r[1]);
+        if(!code)continue;
+        const vals=r.slice(1).map(v=>N(v)).filter((_,idx)=>idx>0||!toMCode(r[1]));
+        out.push([rawM,code,vals[0]||0,vals[1]||0,vals[2]||0,vals[3]||0]);
+      }
+      return out.length?out:null;
+    }
   },
   transport:{
     t:'Transport Charges',n:'Transport Charges',
     aliases:['Transport Charges','Transport','Transport log'],
     c:[['Date','date'],['Month','text'],['Load (sacks)','num'],['Load cost','num'],['IMO count','num'],['In IMO?','text']],
     x:[['Total',r=>N(r[3])+N(r[4])*10]],
-    f:(r,i)=>{if(i===0)r[1]=mc(r[0]);if(i===2)r[3]=N(r[2])*50;if(i===4)r[5]=N(r[4])?'YES':'NO'}
+    f:(r,i)=>{if(i===0)r[1]=toMCode(r[0]);if(i===2)r[3]=N(r[2])*50;if(i===4)r[5]=N(r[4])?'YES':'NO'}
   },
   rm:{
     t:'RM & IMO',n:'RM & IMO',
     aliases:['RM & IMO','Raw material','Raw material log'],
     c:[['Date','date'],['Month','text'],['Supplier','text'],['Qty (kg)','num'],['Rate (Nu./kg)','num']],
     x:[['Amount (Nu.)',r=>N(r[3])*N(r[4])]],
-    f:(r,i)=>{if(i===0)r[1]=mc(r[0])}
+    f:(r,i)=>{if(i===0)r[1]=toMCode(r[0])}
   },
   sales:{
     t:'Sales & Orders',n:'Sales & Orders',
     aliases:['Sales & Orders','Sales','Sales & orders'],
     c:[['Date','date'],['Month','text'],['Customer','text'],['Product','text'],['Qty','num'],['Unit price (Nu.)','num'],['Paid?','text']],
     x:[['Revenue (Nu.)',r=>N(r[4])*N(r[5])]],
-    f:(r,i)=>{if(i===0)r[1]=mc(r[0])}
+    f:(r,i)=>{if(i===0)r[1]=toMCode(r[0])}
   },
   hr:{
     t:'Salary & HR',n:'Salary & HR',
     aliases:['Salary & HR','Payroll','Wages & payroll','HR'],
     c:[['Date','date'],['Month','text'],['Worker','text'],['Days','num'],['Daily rate (Nu.)','num']],
     x:[['Total wage (Nu.)',r=>N(r[3])*N(r[4])]],
-    f:(r,i)=>{if(i===0)r[1]=mc(r[0])}
+    f:(r,i)=>{if(i===0)r[1]=toMCode(r[0])}
   },
   capex:{
     t:'CapEx & Advances',n:'CapEx & Advances',
     aliases:['CapEx & Advances','CapEx','Advances'],
     c:[['Date','date'],['Month','text'],['Item / Recipient','text'],['Category','text'],['Amount (Nu.)','num']],
     x:[],
-    f:(r,i)=>{if(i===0)r[1]=mc(r[0])}
+    f:(r,i)=>{if(i===0)r[1]=toMCode(r[0])}
   },
   additives:{
     t:'Additives Stock',n:'Additives Stock',
     aliases:['Additives Stock','Additives'],
     c:[['Date','date'],['Month','text'],['Additive name','text'],['Qty','num'],['Unit cost (Nu.)','num']],
     x:[['Stock value (Nu.)',r=>N(r[3])*N(r[4])]],
-    f:(r,i)=>{if(i===0)r[1]=mc(r[0])}
+    f:(r,i)=>{if(i===0)r[1]=toMCode(r[0])}
   }
 };
 
@@ -163,17 +196,45 @@ function findSheet(wb,cfg){
   return null;
 }
 
+function isHeaderOrMetaRow(row,cfg){
+  const cells=row.map(v=>String(v??'').trim().toLowerCase()).filter(Boolean);
+  if(!cells.length)return true;
+  const skipWords=['southern fiber','total','subtotal','grand total','summary','parameters','rate','threshold','price/sheet','bus rate','imo rate','daily rm usage'];
+  if(cells.some(c=>skipWords.some(w=>c.includes(w))))return true;
+  const colMatches=cells.filter(c=>cfg.c.some(col=>{
+    const h=col[0].toLowerCase();
+    const firstWord=h.split(' ')[0];
+    return h===c||(firstWord.length>2&&c===firstWord);
+  })).length;
+  return colMatches>=2;
+}
+
 function parseSheetRows(arr,cfg){
   if(!Array.isArray(arr)||!arr.length)return[];
-  const first=Array.isArray(arr[0])?arr[0]:[];
-  const looksLikeHeader=first.some(v=>{
-    const s=String(v||'').trim().toLowerCase();
-    return s && cfg.c.some(col=>col[0].toLowerCase().includes(s)||s.includes(col[0].split(' ')[0].toLowerCase()));
-  });
-  const start=looksLikeHeader?1:0;
-  return arr.slice(start)
-    .filter(r=>Array.isArray(r)&&r.some(v=>v!==undefined&&v!==null&&String(v).trim()!==''))
-    .map(r=>cfg.c.map((col,ci)=>col[1]==='num'?N(r[ci]):(r[ci]??'')));
+  if(typeof cfg.parse==='function'){
+    const custom=cfg.parse(arr,cfg);
+    if(custom)return custom;
+  }
+  let startIdx=0;
+  for(let i=0;i<Math.min(arr.length,15);i++){
+    const r=arr[i];
+    if(!Array.isArray(r))continue;
+    const nonEmpty=r.filter(v=>v!==undefined&&v!==null&&String(v).trim()!=='');
+    if(nonEmpty.length>=2 && !isHeaderOrMetaRow(r,cfg)){
+      startIdx=i;
+      break;
+    }
+  }
+  return arr.slice(startIdx)
+    .filter(r=>Array.isArray(r) && !isHeaderOrMetaRow(r,cfg) && r.some(v=>v!==undefined&&v!==null&&String(v).trim()!==''))
+    .map(r=>{
+      const mapped=cfg.c.map((col,ci)=>col[1]==='num'?N(r[ci]):(r[ci]??''));
+      if(!mapped[1]&&mapped[0]){
+        const mcCode=toMCode(mapped[0]);
+        if(mcCode)mapped[1]=mcCode;
+      }
+      return mapped;
+    });
 }
 
 async function handleImportFile(file){
